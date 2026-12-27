@@ -88,7 +88,9 @@ public class PostgresCopyBenchmarks
         File.Delete(_tempCsvFileInput);
         using var stream = new FileStream(_tempCsvFileInput, FileMode.OpenOrCreate);
         using var writer = new StreamWriter(stream);
-        using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
+        using var csvWriter = CsvWriter.Create(
+            writer,
+            new CsvWriterOptions { FormatProvider = CultureInfo.InvariantCulture });
         for (var i = 1; i <= RowCount; i++)
         {
             DateTime timestamp = DateTime.UtcNow;
@@ -100,7 +102,6 @@ public class PostgresCopyBenchmarks
                 LastChangeDate = timestamp,
                 Counter = null,
             });
-            csvWriter.NextRecord();
         }
         _tempCsvFileOutput = Path.Combine(Path.GetTempPath(), "copy-out-benchmark.csv");
     }

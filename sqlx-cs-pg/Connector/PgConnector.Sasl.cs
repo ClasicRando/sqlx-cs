@@ -194,7 +194,7 @@ public partial class PgConnector
     /// XOR the bytes in-place for each index in the first buffer. The second buffer must contain at
     /// least as many bytes as the first buffer.
     /// </summary>
-    private static void Xor(Span<byte> buf1, Span<byte> buf2)
+    private static void Xor(Span<byte> buf1, ReadOnlySpan<byte> buf2)
     {
         for (var i = 0; i < buf1.Length; i++)
         {

@@ -1,27 +1,27 @@
-using CsvHelper.Configuration.Attributes;
+using CsvHelper;
 using Sqlx.Postgres.Generator;
 using Sqlx.Postgres.Generator.Copy;
 using Sqlx.Postgres.Generator.Result;
 
 namespace benchmarks;
 
-[FromRow(RenameAll = Rename.SnakeCase), ToPgBinaryCopyRow]
+[FromRow(RenameAll = Rename.SnakeCase), ToPgBinaryCopyRow, CsvRecord]
 public readonly partial struct RowData
 {
-    [Name("id")]
+    [CsvColumn("id")]
     public required int Id { get; init; }
 
-    [Name("text_field")]
+    [CsvColumn("text_field")]
     [PgName("text_field")]
     public required string Text { get; init; }
 
-    [Name("creation_date")]
+    [CsvColumn("creation_date")]
     public required DateTime CreationDate { get; init; }
 
-    [Name("last_change_date")]
+    [CsvColumn("last_change_date")]
     public required DateTime LastChangeDate { get; init; }
 
-    [Name("counter")]
+    [CsvColumn("counter")]
     public required int? Counter { get; init; }
 
     public override string ToString()
