@@ -1,0 +1,67 @@
+version: 2
+updates:
+  - package-ecosystem: "dotnet-sdk"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  #
+  # NuGet dependencies
+  #
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    assignees:
+      - "clasicrando"
+    labels:
+      - "nuget"
+      - "packages"
+      - ".NET"
+      - "dependencies"
+    groups:
+      #
+      # Microsoft packages
+      #
+      microsoft:
+        patterns:
+          - "Microsoft.*"
+      #
+      # Extensions ecosystem
+      #
+      extensions:
+        patterns:
+          - "Microsoft.Extensions.*"
+      #
+      # Test stack
+      #
+      testing:
+        patterns:
+          - "TUnit*"
+      #
+      # Everything else
+      #
+      dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    assignees:
+      - "clasicrando"
+    labels:
+      - "github-actions"
+      - "dependencies"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
