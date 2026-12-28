@@ -1,149 +1,108 @@
-using Sqlx.Core.Buffer;
 using Sqlx.Core.Connector;
-using Sqlx.Core.Result;
-using Sqlx.Postgres.Column;
 using Sqlx.Postgres.Exceptions;
-using Sqlx.Postgres.Message.Auth;
 using Sqlx.Postgres.Message.Backend;
-using Sqlx.Postgres.Type;
+using Sqlx.Postgres.Notify;
 
 namespace Sqlx.Postgres.Connector;
 
 public partial class PgConnector
 {
-    internal async ValueTask<PgBackendMessageType> ReceiveNextMessageType(
+    private async ValueTask<T> ReceiveNextMessageAs<T>(CancellationToken cancellationToken)
+        where T : PgBackendMessage
+    {
+        PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
+            .ConfigureAwait(false);
+        if (message is T t)
+        {
+            return t;
+        }
+        
+        throw new PgException(
+            $"Expected message to be {typeof(T)} but found {message.GetType()}");
+    }
+    
+    internal async ValueTask<PgBackendMessage> ReceiveNextMessage(
         CancellationToken cancellationToken)
     {
         var format = await _asyncConnector.ReadByteAsync(cancellationToken).ConfigureAwait(false);
-        return (PgBackendMessageType)format;
-    }
-
-    internal async ValueTask<int> ReceiveNextMessageSize(CancellationToken cancellationToken)
-    {
         var size = await _asyncConnector.ReadIntAsync(cancellationToken).ConfigureAwait(false) - 4;
         await _asyncConnector.EnsureReadBufferFilled(size, cancellationToken).ConfigureAwait(false);
-        return size;
+        
+        switch (format)
+        {
+            case (byte)'R':
+                return ReceiveMessage<PgAuthenticationMessage>(size);
+            case (byte)'K':
+                return ReceiveMessage<BackendDataKeyMessage>(size);
+            case (byte)'2':
+                AdvanceReadBuffer(size);
+                return BindCompleteMessage.Instance;
+            case (byte)'3':
+                AdvanceReadBuffer(size);
+                return CloseCompleteMessage.Instance;
+            case (byte)'C':
+                return ReceiveMessage<CommandCompleteMessage>(size);
+            case (byte)'d':
+                ReadOnlyMemory<byte> copyData = _asyncConnector.Reader.Memory[..size];
+                AdvanceReadBuffer(size);
+                return new CopyDataMessage(copyData);
+            case (byte)'c':
+                AdvanceReadBuffer(size);
+                return CopyDoneMessage.Instance;
+            case (byte)'G':
+                return ReceiveMessage<CopyInResponseMessage>(size);
+            case (byte)'H':
+                return ReceiveMessage<CopyOutResponseMessage>(size);
+            // PgBackendMessageType.CopyBothResponse => expr,
+            case (byte)'D':
+                ReadOnlyMemory<byte> rowData = _asyncConnector.Reader.Memory[..size];
+                AdvanceReadBuffer(size);
+                return new DataRowMessage(rowData);
+            case (byte)'I':
+                AdvanceReadBuffer(size);
+                return EmptyQueryResponseMessage.Instance;
+            case (byte)'E':
+                return ReceiveMessage<ErrorResponseMessage>(size);
+            case (byte)'v':
+                return ReceiveMessage<NegotiateProtocolVersionMessage>(size);
+            case (byte)'n':
+                AdvanceReadBuffer(size);
+                return NoDataMessage.Instance;
+            case (byte)'N':
+                return ReceiveMessage<NoticeResponseMessage>(size);
+            case (byte)'A':
+                return ReceiveMessage<PgNotification>(size);
+            case (byte)'t':
+                AdvanceReadBuffer(size);
+                return ParameterDescriptionMessage.Instance;
+            case (byte)'S':
+                return ReceiveMessage<ParameterStatusMessage>(size);
+            case (byte)'1':
+                AdvanceReadBuffer(size);
+                return ParseCompleteMessage.Instance;
+            // PgBackendMessageType.PortalSuspend => expr,
+            case (byte)'Z':
+                var message = ReceiveMessage<ReadyForQueryMessage>(size);
+                HandleReadyForQuery(message.TransactionStatus);
+                return message;
+            case (byte)'T':
+                return ReceiveMessage<RowDescriptionMessage>(size);
+            default:
+                AdvanceReadBuffer(size);
+                throw new PgException($"Unknown message type: {format}");
+        }
     }
 
-    internal void AdvanceReadBuffer(int size)
+    private void AdvanceReadBuffer(int size)
     {
         _asyncConnector.Reader.AdvanceBufferPosition(size);
     }
 
-    internal PgColumnMetadata[] ReceiveRowDescriptionMessage(
-        int size,
-        PgFormatCode? formatCodeOverride = null)
+    private T ReceiveMessage<T>(int size) where T : PgBackendMessage, IPgBackendMessageDecoder<T>
     {
-        var buffer = _asyncConnector.Reader.Span[..size];
-        var columnCount = buffer.ReadShort();
-        var metadata = new PgColumnMetadata[columnCount];
-        for (var i = 0; i < columnCount; i++)
-        {
-            var fieldName = buffer.ReadCString();
-            var tableOid = buffer.ReadInt();
-            var columnAttribute = buffer.ReadShort();
-            PgTypeInfo typeInfo = PgTypeInfo.FromOid(new PgOid(buffer.ReadUInt()));
-            var dataTypeSize = buffer.ReadShort();
-            var typeModifier = buffer.ReadInt();
-            var formatCode = (PgFormatCode)buffer.ReadShort();
-            metadata[i] = new PgColumnMetadata(
-                fieldName,
-                tableOid,
-                columnAttribute,
-                typeInfo,
-                dataTypeSize,
-                typeModifier,
-                formatCodeOverride ?? formatCode);
-        }
-
-        AdvanceReadBuffer(size);
-
-        return metadata;
-    }
-
-    internal ReadOnlyMemory<byte> ReceiveRowDataMessage(int size)
-    {
-        var buffer = _asyncConnector.Reader.Memory[..size];
-        AdvanceReadBuffer(size);
-        return buffer;
-    }
-
-    internal QueryResult ReceiveQueryResult(int size)
-    {
-        var buffer = _asyncConnector.Reader.Span[..size];
-        var message = buffer.ReadCString();
-        var rowCount = ExtractRowCount(message);
-        AdvanceReadBuffer(size);
-        return new QueryResult(rowCount, message);
-    }
-
-    /// <summary>
-    /// Messages are in a format of a command keyword, followed by the rows count (except for INSERT
-    /// which always has 0 before the row count) to extract the row count iterate backwards until
-    /// we find a non-digit character and parse that span.
-    /// </summary>
-    /// <param name="message">Message to parse</param>
-    /// <returns>Row count or -1 if parsing fails</returns>
-    private static long ExtractRowCount(ReadOnlySpan<char> message)
-    {
-        var i = message.Length - 1;
-        for (; i >= 0; i--)
-        {
-            if (char.IsDigit(message[i])) continue;
-
-            i++;
-            break;
-        }
-
-        return long.TryParse(message[i..], out var rowCount) ? rowCount : 0;
-    }
-
-    internal void HandleReadyForQueryMessage(int size)
-    {
-        var buffer = _asyncConnector.Reader.Span[..size];
-        var status = (TransactionStatus)buffer.ReadByte();
-        AdvanceReadBuffer(size);
-        HandleReadyForQuery(status);
-    }
-
-    private T ReceiveMessage<T>(int size) where T : IPgBackendMessage, IPgBackendMessageDecoder<T>
-    {
-        var buffer = _asyncConnector.Reader.Span[..size];
+        ReadOnlySpan<byte> buffer = _asyncConnector.Reader.Span[..size];
         T message = T.Decode(buffer);
         AdvanceReadBuffer(size);
         return message;
-    }
-
-    private async Task<IAuthMessage> ReceiveAuthMessage(CancellationToken cancellationToken)
-    {
-        PgBackendMessageType messageType =
-            await ReceiveNextMessageType(cancellationToken).ConfigureAwait(false);
-        var size = await ReceiveNextMessageSize(cancellationToken).ConfigureAwait(false);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (messageType is not PgBackendMessageType.Authentication)
-        {
-            AdvanceReadBuffer(size);
-            throw new PgException($"Expected an Authentication message but found {messageType}");
-        }
-
-        var buffer = _asyncConnector.Reader.Span[..size];
-        IAuthMessage message = AuthenticationMessage.Decode(buffer);
-        AdvanceReadBuffer(size);
-        return message;
-    }
-
-    private async Task<T> ReceiveAuthMessageAs<T>(CancellationToken cancellationToken)
-        where T : IAuthMessage
-    {
-        IAuthMessage message = await ReceiveAuthMessage(cancellationToken).ConfigureAwait(false);
-        if (message is not T result)
-        {
-            throw new PgException(
-                $"Expected message to be {typeof(T)} but found {message.GetType()}");
-        }
-
-        return result;
     }
 }

@@ -1,6 +1,7 @@
 using Sqlx.Core;
 using Sqlx.Postgres.Exceptions;
 using Sqlx.Postgres.Message.Auth;
+using Sqlx.Postgres.Message.Backend;
 
 namespace Sqlx.Postgres.Connector;
 
@@ -16,7 +17,7 @@ public partial class PgConnector
         CancellationToken cancellationToken = default)
     {
         var bufferSize = Charsets.Default.GetByteCount(password);
-        var passwordBytes = bufferSize > 256
+        Span<byte> passwordBytes = bufferSize > 256
             ? new byte[bufferSize]
             : stackalloc byte[bufferSize];
         Charsets.Default.GetBytes(password, passwordBytes);
@@ -24,14 +25,14 @@ public partial class PgConnector
         await SendSimplePasswordMessage(passwordBytes, cancellationToken)
             .ConfigureAwait(false);
 
-        var authentication = await ReceiveAuthMessageAs<IAuthMessage>(cancellationToken)
+        PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
             .ConfigureAwait(false);
-        if (authentication is OkAuthMessage)
+        if (message is OkAuthMessage)
         {
             return;
         }
 
         throw new PgException(
-            $"Expected final authentication message to be OK but found {authentication}");
+            $"Expected final authentication message to be OK but found {message}");
     }
 }

@@ -38,7 +38,7 @@ public partial class PgConnector
         var clientNonce = await SendScramInit(saslAuthMessage, cancellationToken)
             .ConfigureAwait(false);
         SaslContinueAuthMessage continueAuthMessage =
-            await ReceiveAuthMessageAs<SaslContinueAuthMessage>(cancellationToken)
+            await ReceiveNextMessageAs<SaslContinueAuthMessage>(cancellationToken)
                 .ConfigureAwait(false);
         var serverSignature = await SendClientFinalMessage(
                 continueAuthMessage,
@@ -47,7 +47,7 @@ public partial class PgConnector
                 cancellationToken)
             .ConfigureAwait(false);
         SaslFinalAuthMessage finalAuthMessage =
-            await ReceiveAuthMessageAs<SaslFinalAuthMessage>(cancellationToken)
+            await ReceiveNextMessageAs<SaslFinalAuthMessage>(cancellationToken)
                 .ConfigureAwait(false);
         var finalServerSignature = ValidateServerFinalMessage(finalAuthMessage);
 
@@ -56,7 +56,7 @@ public partial class PgConnector
             throw new PgException("Unable to verify server signature");
         }
 
-        await ReceiveAuthMessageAs<OkAuthMessage>(cancellationToken).ConfigureAwait(false);
+        await ReceiveNextMessageAs<OkAuthMessage>(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> SendScramInit(

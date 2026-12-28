@@ -8,10 +8,8 @@ namespace Sqlx.Postgres.Message.Backend;
 /// also sent asynchronously whenever the client issues a <c>SET</c> command.
 /// </summary>
 internal record ParameterStatusMessage(string Name, string Value)
-    : IPgBackendMessage, IPgBackendMessageDecoder<ParameterStatusMessage>
+    : PgBackendMessage, IPgBackendMessageDecoder<ParameterStatusMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.ParameterStatus;
-
     public static ParameterStatusMessage Decode(ReadOnlySpan<byte> buffer)
     {
         return new ParameterStatusMessage(buffer.ReadCString(), buffer.ReadCString());

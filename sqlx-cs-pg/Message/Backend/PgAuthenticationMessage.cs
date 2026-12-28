@@ -6,20 +6,17 @@ namespace Sqlx.Postgres.Message.Backend;
 
 /// <summary>
 /// <para>
-/// <see cref="IPgBackendMessageDecoder{T}"/> for <see cref="IAuthMessage"/> messages. All
-/// authentication message contents start with an Int which designates which authentication message
-/// type is specified. Depending on the message type, more data might follow.
+/// <see cref="IPgBackendMessageDecoder{T}"/> for auth messages. All authentication message contents
+/// start with an Int which designates which authentication message type is specified. Depending on
+/// the message type, more data might follow.
 /// </para>
 /// <para>
 /// For all authentication messages, search for "Byte1('R')" <a href="https://www.postgresql.org/docs/current/protocol-message-formats.html">here</a>
 /// </para> 
 /// </summary>
-internal abstract class AuthenticationMessage : IPgBackendMessage,
-    IPgBackendMessageDecoder<IAuthMessage>
+internal closed record PgAuthenticationMessage : PgBackendMessage, IPgBackendMessageDecoder<PgAuthenticationMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.Authentication;
-
-    public static IAuthMessage Decode(ReadOnlySpan<byte> buffer)
+    public static PgAuthenticationMessage Decode(ReadOnlySpan<byte> buffer)
     {
         var authMethod = buffer.ReadInt();
         switch (authMethod)

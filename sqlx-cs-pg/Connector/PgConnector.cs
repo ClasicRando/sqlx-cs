@@ -120,8 +120,7 @@ public sealed partial class PgConnector : IPooledConnection
     }
 
     /// <summary>
-    /// Receive the next message as an <see cref="IAuthMessage"/> which instructs the client on the
-    /// auth mechanism/flow to follow.
+    /// Receive the next message which instructs the client on the auth mechanism/flow to follow.
     /// </summary>
     /// <param name="cancellationToken">Token to cancel the async operation</param>
     /// <exception cref="PgException">
@@ -129,9 +128,8 @@ public sealed partial class PgConnector : IPooledConnection
     /// </exception>
     private async Task HandleAuthFlow(CancellationToken cancellationToken)
     {
-        IAuthMessage authentication = await ReceiveAuthMessage(cancellationToken)
-            .ConfigureAwait(false);
-        switch (authentication)
+        PgBackendMessage message = await ReceiveNextMessage(cancellationToken).ConfigureAwait(false);
+        switch (message)
         {
             case OkAuthMessage:
                 // logged in!
@@ -145,7 +143,7 @@ public sealed partial class PgConnector : IPooledConnection
                     .ConfigureAwait(false);
                 break;
             default:
-                throw new PgException($"Auth request type cannot be handled. {authentication}");
+                throw new PgException($"Auth request type cannot be handled. {message}");
         }
     }
 
@@ -349,15 +347,10 @@ public sealed partial class PgConnector : IPooledConnection
         Status = ConnectionStatus.Fetching;
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken)
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
                 .ConfigureAwait(false);
-
             if (ApplyStandardMessageProcessing(
-                    backendMessageType,
-                    size,
+                    message,
                     handleNotification: false,
                     throwOnError: false))
             {
@@ -365,21 +358,16 @@ public sealed partial class PgConnector : IPooledConnection
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            switch (message)
             {
-                case PgBackendMessageType.NotificationResponse:
-                    var notification = ReceiveMessage<PgNotification>(size);
+                case PgNotification notification:
                     Status = ConnectionStatus.Idle;
                     return new Either<PgNotification, ErrorResponseMessage>(notification);
-                case PgBackendMessageType.ErrorResponse:
-                    var error = ReceiveMessage<ErrorResponseMessage>(size);
+                case ErrorResponseMessage error:
                     Status = ConnectionStatus.Idle;
                     return new Either<PgNotification, ErrorResponseMessage>(error);
                 default:
-                    AdvanceReadBuffer(size);
-                    _logger.LogIgnoreUnexpectedMessage(
-                        SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                    _logger.LogIgnoreUnexpectedMessage(SqlxConfig.DetailedLoggingLevel, message);
                     break;
             }
         }
@@ -394,7 +382,7 @@ public sealed partial class PgConnector : IPooledConnection
     /// <returns>The message if received before an error</returns>
     /// <exception cref="PgException">If an error message is sent by the backend</exception>
     internal async Task<T> WaitForOrThrowError<T>(CancellationToken cancellationToken)
-        where T : IPgBackendMessage, IPgBackendMessageDecoder<T>
+        where T : PgBackendMessage, IPgBackendMessageDecoder<T>
     {
         Either<T, ErrorResponseMessage> result = await WaitForOrError<T>(cancellationToken)
             .ConfigureAwait(false);
@@ -416,36 +404,27 @@ public sealed partial class PgConnector : IPooledConnection
     /// <returns>One of the message if received before an error or that error</returns>
     private async Task<Either<T, ErrorResponseMessage>> WaitForOrError<T>(
         CancellationToken cancellationToken)
-        where T : IPgBackendMessage, IPgBackendMessageDecoder<T>
+        where T : PgBackendMessage, IPgBackendMessageDecoder<T>
     {
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken).ConfigureAwait(false);
-
-            if (ApplyStandardMessageProcessing(backendMessageType, size, throwOnError: false))
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
+                .ConfigureAwait(false);
+            if (ApplyStandardMessageProcessing(message, throwOnError: false))
             {
                 continue;
             }
 
-            if (backendMessageType is PgBackendMessageType.ErrorResponse)
+            switch (message)
             {
-                var errorResponse = ReceiveMessage<ErrorResponseMessage>(size);
-                return new Either<T, ErrorResponseMessage>(errorResponse);
+                case ErrorResponseMessage errorResponseMessage:
+                    return new Either<T, ErrorResponseMessage>(errorResponseMessage);
+                case T result:
+                    return new Either<T, ErrorResponseMessage>(result);
+                default:
+                    _logger.LogIgnoreUnexpectedMessage(SqlxConfig.DetailedLoggingLevel, message);
+                    break;
             }
-
-            if (backendMessageType == T.MessageType)
-            {
-                var result = ReceiveMessage<T>(size);
-                return new Either<T, ErrorResponseMessage>(result);
-            }
-
-            AdvanceReadBuffer(size);
-            _logger.LogIgnoreUnexpectedMessage(
-                SqlxConfig.DetailedLoggingLevel,
-                backendMessageType);
         }
     }
 
@@ -454,10 +433,7 @@ public sealed partial class PgConnector : IPooledConnection
     /// applies to asynchronous messages that should be handled when sent out of order from the
     /// database backend.
     /// </summary>
-    /// <param name="message">Message type to optionally process</param>
-    /// <param name="size">
-    /// Size of the message, used to consume contents of the message if needed
-    /// </param>
+    /// <param name="message">Message to optionally process</param>
     /// <param name="throwOnError">True if <see cref="ErrorResponseMessage"/> should throw</param>
     /// <param name="handleNotification">
     /// True if <see cref="PgNotification"/>s should be sent to <see cref="OnNotification"/>
@@ -467,37 +443,28 @@ public sealed partial class PgConnector : IPooledConnection
     /// If <paramref name="throwOnError"/> is true and the message was an error response
     /// </exception>
     internal bool ApplyStandardMessageProcessing(
-        PgBackendMessageType message,
-        int size,
+        PgBackendMessage message,
         bool throwOnError = true,
         bool handleNotification = true)
     {
         switch (message)
         {
-            case PgBackendMessageType.NoticeResponse:
-                var noticeResponse = ReceiveMessage<NoticeResponseMessage>(size);
+            case NoticeResponseMessage noticeResponse:
                 OnNotice(noticeResponse);
                 return true;
-            case PgBackendMessageType.NotificationResponse:
-                if (!handleNotification) return false;
-                var notification = ReceiveMessage<PgNotification>(size);
+            case PgNotification notification when handleNotification:
                 OnNotification(notification);
                 return true;
-            case PgBackendMessageType.BackendDataKey:
-                var backendDataKey = ReceiveMessage<BackendDataKeyMessage>(size);
+            case BackendDataKeyMessage backendDataKey:
                 OnBackendDataKey(backendDataKey);
                 return true;
-            case PgBackendMessageType.ParameterStatus:
-                var parameterStatus = ReceiveMessage<ParameterStatusMessage>(size);
+            case ParameterStatusMessage parameterStatus:
                 OnParameterStatus(parameterStatus);
                 return true;
-            case PgBackendMessageType.NegotiateProtocolVersion:
-                var negotiateProtocolVersion =
-                    ReceiveMessage<NegotiateProtocolVersionMessage>(size);
+            case NegotiateProtocolVersionMessage negotiateProtocolVersion:
                 OnNegotiateProtocolVersion(negotiateProtocolVersion);
                 return true;
-            case PgBackendMessageType.ErrorResponse:
-                var errorResponse = ReceiveMessage<ErrorResponseMessage>(size);
+            case ErrorResponseMessage errorResponse:
                 if (errorResponse.InformationResponse.Code.IsCriticalConnectionError)
                 {
                     BreakConnection();

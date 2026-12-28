@@ -38,32 +38,31 @@ public sealed partial class PgConnector
 
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
+                .ConfigureAwait(false);
+            if (ApplyStandardMessageProcessing(message))
             {
-                case PgBackendMessageType.CopyData:
+                continue;
+            }
+            
+            cancellationToken.ThrowIfCancellationRequested();
+            switch (message)
+            {
+                case CopyDataMessage copyData:
                     await stream.WriteAsync(
-                            _asyncConnector.Reader.Memory[..size],
+                            copyData.RowData,
                             cancellationToken)
                         .ConfigureAwait(false);
-                    AdvanceReadBuffer(size);
                     break;
-                case PgBackendMessageType.CopyDone:
-                case PgBackendMessageType.CommandComplete:
-                    AdvanceReadBuffer(size);
+                case CopyDoneMessage:
+                case CommandCompleteMessage:
                     break;
-                case PgBackendMessageType.ReadyForQuery:
-                    HandleReadyForQueryMessage(size);
+                case ReadyForQueryMessage:
                     return;
                 default:
-                    AdvanceReadBuffer(size);
                     _logger.LogIgnoreUnexpectedMessage(
                         SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                        message);
                     break;
             }
         }
@@ -93,53 +92,51 @@ public sealed partial class PgConnector
         var isFirstRow = true;
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
+                .ConfigureAwait(false);
+            if (ApplyStandardMessageProcessing(message))
             {
-                case PgBackendMessageType.CopyData:
+                continue;
+            }
+            
+            cancellationToken.ThrowIfCancellationRequested();
+            switch (message)
+            {
+                case CopyDataMessage copyData:
                     // ReSharper disable once BadControlBracesIndent
-                {
-                    var rowData = _asyncConnector.Reader.Memory[..size];
-                    // The first row will always be prefixed by 19 bytes of header data. We can
-                    // just skip that
-                    if (isFirstRow)
                     {
-                        isFirstRow = false;
-                        rowData = rowData[19..];
+                        ReadOnlyMemory<byte> rowData = copyData.RowData;
+                        // The first row will always be prefixed by 19 bytes of header data. We can
+                        // just skip that
+                        if (isFirstRow)
+                        {
+                            isFirstRow = false;
+                            rowData = rowData[19..];
+                        }
+
+                        // The final row will just be a -1 short value to indicate no more rows are
+                        // present so we skip that row. To ensure we complete the async enumeration
+                        // we continue here but the enumerable should not yield any more rows
+                        ReadOnlySpan<byte> span = rowData.Span;
+                        if (span.ReadShort() == -1)
+                        {
+                            continue;
+                        }
+
+                        dataRow.SetRowData(rowData, statementMetadata);
+                        yield return TRow.FromRow(dataRow);
                     }
 
-                    // The final row will just be a -1 short value to indicate no more rows are
-                    // present so we skip that row. To ensure we complete the async enumeration
-                    // we continue here but the enumerable should not yield any more rows
-                    var span = rowData.Span;
-                    if (span.ReadShort() == -1)
-                    {
-                        AdvanceReadBuffer(size);
-                        continue;
-                    }
-
-                    dataRow.SetRowData(rowData, statementMetadata);
-                    yield return TRow.FromRow(dataRow);
-                }
-
-                    AdvanceReadBuffer(size);
                     break;
-                case PgBackendMessageType.CopyDone:
-                case PgBackendMessageType.CommandComplete:
-                    AdvanceReadBuffer(size);
+                case CopyDoneMessage:
+                case CommandCompleteMessage:
                     break;
-                case PgBackendMessageType.ReadyForQuery:
-                    HandleReadyForQueryMessage(size);
+                case ReadyForQueryMessage:
                     yield break;
                 default:
-                    AdvanceReadBuffer(size);
                     _logger.LogIgnoreUnexpectedMessage(
                         SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                        message);
                     break;
             }
         }
@@ -377,23 +374,25 @@ public sealed partial class PgConnector
         var result = new QueryResult(0L, "Default copy in complete message");
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
+                .ConfigureAwait(false);
+            if (ApplyStandardMessageProcessing(message))
             {
-                case PgBackendMessageType.CommandComplete:
-                    result = ReceiveQueryResult(size);
+                continue;
+            }
+            
+            cancellationToken.ThrowIfCancellationRequested();
+            switch (message)
+            {
+                case CommandCompleteMessage commandComplete:
+                    result = commandComplete.QueryResult;
                     break;
-                case PgBackendMessageType.ReadyForQuery:
-                    HandleReadyForQueryMessage(size);
+                case ReadyForQueryMessage:
                     return result;
                 default:
                     _logger.LogIgnoreUnexpectedMessage(
                         SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                        message);
                     break;
             }
         }

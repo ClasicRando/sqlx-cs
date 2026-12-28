@@ -10,10 +10,8 @@ namespace Sqlx.Postgres.Message.Backend;
 internal record NegotiateProtocolVersionMessage(
     int NewestMinorProtocolVersion,
     string[] ProtocolOptionsNotRecognized)
-    : IPgBackendMessage, IPgBackendMessageDecoder<NegotiateProtocolVersionMessage>
+    : PgBackendMessage, IPgBackendMessageDecoder<NegotiateProtocolVersionMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.NegotiateProtocolVersion;
-
     public static NegotiateProtocolVersionMessage Decode(ReadOnlySpan<byte> buffer)
     {
         var newestMinorProtocol = buffer.ReadInt();

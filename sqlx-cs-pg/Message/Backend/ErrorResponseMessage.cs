@@ -11,10 +11,8 @@ namespace Sqlx.Postgres.Message.Backend;
 /// <a href="https://www.postgresql.org/docs/current/protocol-message-formats.html#PROTOCOL-MESSAGE-FORMATS-ERRORRESPONSE">docs</a>
 /// </summary>
 internal record ErrorResponseMessage(InformationResponse InformationResponse)
-    : IPgBackendMessage, IPgBackendMessageDecoder<ErrorResponseMessage>
+    : PgBackendMessage, IPgBackendMessageDecoder<ErrorResponseMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.ErrorResponse;
-
     public static ErrorResponseMessage Decode(ReadOnlySpan<byte> buffer)
     {
         return new ErrorResponseMessage(InformationResponse.Decode(buffer));

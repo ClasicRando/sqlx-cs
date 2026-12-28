@@ -72,51 +72,42 @@ internal sealed class PgAsyncResultSet : AbstractPgDataRow, IAsyncResultSet<IPgD
 
         while (true)
         {
-            PgBackendMessageType backendMessageType = await _connector
-                .ReceiveNextMessageType(cancellationToken)
+            PgBackendMessage message = await _connector.ReceiveNextMessage(cancellationToken)
                 .ConfigureAwait(false);
-            var size = await _connector.ReceiveNextMessageSize(cancellationToken)
-                .ConfigureAwait(false);
-
-            if (_connector.ApplyStandardMessageProcessing(backendMessageType, size)) continue;
+            if (_connector.ApplyStandardMessageProcessing(message)) continue;
 
             cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            switch (message)
             {
-                case PgBackendMessageType.RowDescription:
-                    var columnMetadata = _connector.ReceiveRowDescriptionMessage(size);
-                    StatementMetadata = new PgStatementMetadata(columnMetadata);
+                case RowDescriptionMessage rowDescription:
+                    StatementMetadata = new PgStatementMetadata(rowDescription.Columns);
                     break;
-                case PgBackendMessageType.DataRow:
-                    RowData = _connector.ReceiveRowDataMessage(size);
+                case DataRowMessage dataRow:
+                    RowData = dataRow.RowData;
                     Current = new Either<IPgDataRow, QueryResult>(this);
                     return true;
-                case PgBackendMessageType.CommandComplete:
-                    QueryResult queryResult = _connector.ReceiveQueryResult(size);
-                    Current = new Either<IPgDataRow, QueryResult>(queryResult);
+                case CommandCompleteMessage commandComplete:
+                    Current = new Either<IPgDataRow, QueryResult>(commandComplete.QueryResult);
                     if (nextStatementOnCommandComplete)
                     {
                         StatementMetadata = null;
                     }
 
                     return true;
-                case PgBackendMessageType.ReadyForQuery:
-                    _connector.HandleReadyForQueryMessage(size);
+                case ReadyForQueryMessage:
                     StatementMetadata = null;
                     return _connector.PendingReadyForQuery > 0;
-                case PgBackendMessageType.BindComplete:
-                case PgBackendMessageType.ParseComplete:
-                case PgBackendMessageType.ParameterDescription:
-                case PgBackendMessageType.NoData:
-                case PgBackendMessageType.CloseComplete:
-                case PgBackendMessageType.EmptyQueryResponse:
-                    _connector.AdvanceReadBuffer(size);
+                case BindCompleteMessage:
+                case ParseCompleteMessage:
+                case ParameterDescriptionMessage:
+                case NoDataMessage:
+                case CloseCompleteMessage:
+                case EmptyQueryResponseMessage:
                     break;
                 default:
-                    _connector.AdvanceReadBuffer(size);
                     _logger.LogIgnoreUnexpectedMessage(
                         SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                        message);
                     break;
             }
         }

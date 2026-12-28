@@ -9,10 +9,8 @@ namespace Sqlx.Postgres.Message.Backend;
 /// executed but the client should wait until the pipeline is done.
 /// </summary>
 internal record ReadyForQueryMessage(TransactionStatus TransactionStatus)
-    : IPgBackendMessage, IPgBackendMessageDecoder<ReadyForQueryMessage>
+    : PgBackendMessage, IPgBackendMessageDecoder<ReadyForQueryMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.ReadyForQuery;
-
     public static ReadyForQueryMessage Decode(ReadOnlySpan<byte> buffer)
     {
         return new ReadyForQueryMessage((TransactionStatus)buffer.ReadByte());

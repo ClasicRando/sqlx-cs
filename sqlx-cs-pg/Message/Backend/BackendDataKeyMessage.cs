@@ -10,11 +10,9 @@ namespace Sqlx.Postgres.Message.Backend;
 /// </list>
 /// <a href="https://www.postgresql.org/docs/current/protocol-message-formats.html#PROTOCOL-MESSAGE-FORMATS-BACKENDKEYDATA">docs</a>
 /// </summary>
-internal readonly record struct BackendDataKeyMessage(int ProcessId, int SecretKey)
-    : IPgBackendMessage, IPgBackendMessageDecoder<BackendDataKeyMessage>
+internal record BackendDataKeyMessage(int ProcessId, int SecretKey)
+    : PgBackendMessage, IPgBackendMessageDecoder<BackendDataKeyMessage>
 {
-    public static PgBackendMessageType MessageType => PgBackendMessageType.BackendDataKey;
-
     public override string ToString()
     {
         return $"{nameof(BackendDataKeyMessage)}({nameof(ProcessId)}={ProcessId})";

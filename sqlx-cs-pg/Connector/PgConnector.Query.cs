@@ -328,38 +328,32 @@ public partial class PgConnector
 
         while (true)
         {
-            PgBackendMessageType backendMessageType =
-                await ReceiveNextMessageType(cancellationToken)
-                    .ConfigureAwait(false);
-            var size = await ReceiveNextMessageSize(cancellationToken)
+            PgBackendMessage message = await ReceiveNextMessage(cancellationToken)
                 .ConfigureAwait(false);
-
-            if (ApplyStandardMessageProcessing(backendMessageType, size)) continue;
+            if (ApplyStandardMessageProcessing(message)) continue;
 
             cancellationToken.ThrowIfCancellationRequested();
-            switch (backendMessageType)
+            switch (message)
             {
-                case PgBackendMessageType.ParseComplete:
-                case PgBackendMessageType.ParameterDescription:
-                    AdvanceReadBuffer(size);
+                case ParseCompleteMessage:
+                case ParameterDescriptionMessage:
                     break;
-                case PgBackendMessageType.RowDescription:
-                    statement.ColumnMetadata = ReceiveRowDescriptionMessage(
-                        size,
-                        formatCodeOverride: PgFormatCode.Binary);
+                case RowDescriptionMessage rowDescription:
+                    statement.ColumnMetadata =
+                    [
+                        .. rowDescription.Columns.Select(c =>
+                            c with { FormatCode = PgFormatCode.Binary }),
+                    ];
                     break;
-                case PgBackendMessageType.NoData:
-                    AdvanceReadBuffer(size);
+                case NoDataMessage:
                     statement.ColumnMetadata = [];
                     break;
-                case PgBackendMessageType.ReadyForQuery:
-                    HandleReadyForQueryMessage(size);
+                case ReadyForQueryMessage:
                     return statement;
                 default:
-                    AdvanceReadBuffer(size);
                     _logger.LogIgnoreUnexpectedMessage(
                         SqlxConfig.DetailedLoggingLevel,
-                        backendMessageType);
+                        message);
                     break;
             }
         }

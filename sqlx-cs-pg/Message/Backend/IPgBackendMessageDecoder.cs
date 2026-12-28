@@ -5,10 +5,8 @@ namespace Sqlx.Postgres.Message.Backend;
 /// the message type. Generally implementors should define self as the message type.
 /// </summary>
 /// <typeparam name="TMessage">Backend message type</typeparam>
-internal interface IPgBackendMessageDecoder<out TMessage> where TMessage : IPgBackendMessage
+internal interface IPgBackendMessageDecoder<out TMessage> where TMessage : PgBackendMessage
 {
-    internal static abstract PgBackendMessageType MessageType { get; }
-
     /// <summary>
     /// Decode the supplied buffer into the message type
     /// </summary>
