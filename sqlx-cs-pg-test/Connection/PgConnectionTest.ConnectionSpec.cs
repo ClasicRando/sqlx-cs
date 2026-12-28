@@ -1,5 +1,8 @@
+using Sqlx.Core;
 using Sqlx.Core.Query;
+using Sqlx.Core.Result;
 using Sqlx.Postgres.Query;
+using Sqlx.Postgres.Result;
 
 namespace Sqlx.Postgres.Connection;
 
@@ -53,9 +56,11 @@ public partial class PgConnectionTest
             throw new InvalidOperationException("Found not transaction ID");
         }
 
-        var current = queryResult.Current;
-        return !current.IsLeft
-            ? throw new InvalidOperationException("No rows found")
-            : current.Left.GetField<long>(0);
+        Either<IPgDataRow, QueryResult> current = queryResult.Current;
+        return current switch
+        {
+            IPgDataRow dataRow => dataRow.GetField<long>(0),
+            QueryResult => throw new InvalidOperationException("No rows found")
+        };
     }
 }

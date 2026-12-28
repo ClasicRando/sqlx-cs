@@ -30,9 +30,9 @@ public class ExecutableQueryTest
     {
         List<Either<IDataRow, QueryResult>> lst =
         [
-            Either.Right<IDataRow, QueryResult>(new QueryResult(20, string.Empty)),
-            Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-            Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+            new(new QueryResult(20, string.Empty)),
+            new(Substitute.For<IDataRow>()),
+            new(new QueryResult(10, string.Empty)),
         ];
         var query = Substitute.For<MockQuery>();
         query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -66,9 +66,9 @@ public class ExecutableQueryTest
         [
             new List<Either<IDataRow, QueryResult>>
             {
-                Either.Right<IDataRow, QueryResult>(new QueryResult(20, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+                new(new QueryResult(20, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(10, string.Empty)),
             },
             0,
         ];
@@ -76,8 +76,8 @@ public class ExecutableQueryTest
         [
             new List<Either<IDataRow, QueryResult>>
             {
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(10, string.Empty)),
             },
             1,
         ];
@@ -85,10 +85,10 @@ public class ExecutableQueryTest
         [
             new List<Either<IDataRow, QueryResult>>
             {
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(Substitute.For<IDataRow>()),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(10, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             },
             2,
         ];
@@ -101,8 +101,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -119,8 +119,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(1, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(1, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -137,9 +137,9 @@ public class ExecutableQueryTest
             var firstRow = Substitute.For<IDataRow>();
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(firstRow),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(2, string.Empty)),
+                new(firstRow),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(2, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -156,8 +156,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -173,8 +173,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -190,8 +190,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(1, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(1, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -208,9 +208,9 @@ public class ExecutableQueryTest
             var firstRow = Substitute.For<IDataRow>();
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(firstRow),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(2, string.Empty)),
+                new(firstRow),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(2, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -227,8 +227,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -245,8 +245,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(1, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(1, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -262,9 +262,9 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(2, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(2, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -284,8 +284,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -301,8 +301,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(0, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
+                new(new QueryResult(0, string.Empty)),
+                new(Substitute.For<IDataRow>()),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -318,8 +318,8 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(1, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(1, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())
@@ -335,9 +335,9 @@ public class ExecutableQueryTest
         {
             List<Either<IDataRow, QueryResult>> lst =
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(2, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(2, string.Empty)),
             ];
             var query = Substitute.For<MockQuery>();
             query.ExecuteAsync(Arg.Any<CancellationToken>())

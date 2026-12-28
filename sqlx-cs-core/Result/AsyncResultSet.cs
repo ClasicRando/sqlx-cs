@@ -18,10 +18,10 @@ public static class AsyncResultSet
             List<long> result = [];
             while (await asyncResultSet.MoveNextAsync(cancellationToken).ConfigureAwait(false))
             {
-                var current = asyncResultSet.Current;
-                if (current.IsRight)
+                Either<TDataRow, QueryResult> current = asyncResultSet.Current;
+                if (current is QueryResult queryResult)
                 {
-                    result.Add(current.Right.RowsAffected);
+                    result.Add(queryResult.RowsAffected);
                 }
             }
 
@@ -42,10 +42,10 @@ public static class AsyncResultSet
             var result = 0L;
             while (await asyncResultSet.MoveNextAsync(cancellationToken).ConfigureAwait(false))
             {
-                var current = asyncResultSet.Current;
-                if (current.IsRight)
+                Either<TDataRow, QueryResult> current = asyncResultSet.Current;
+                if (current is QueryResult queryResult)
                 {
-                    result += current.Right.RowsAffected;
+                    result += queryResult.RowsAffected;
                 }
             }
 
@@ -66,11 +66,12 @@ public static class AsyncResultSet
         {
             while (await asyncResultSet.MoveNextAsync(cancellationToken).ConfigureAwait(false))
             {
-                var current = asyncResultSet.Current;
-                if (current.IsLeft)
+                Either<TDataRow, QueryResult> current = asyncResultSet.Current;
+                switch (current)
                 {
-                    yield return TRow.FromRow(current.Left);
-                    continue;
+                    case TDataRow dataRow:
+                        yield return TRow.FromRow(dataRow);
+                        continue;
                 }
 
                 yield break;
@@ -95,13 +96,15 @@ public static class AsyncResultSet
             List<TRow> result = [];
             while (await asyncResultSet.MoveNextAsync(cancellationToken).ConfigureAwait(false))
             {
-                var current = asyncResultSet.Current;
-                if (current.IsRight)
+                Either<TDataRow, QueryResult> current = asyncResultSet.Current;
+                switch (current)
                 {
-                    return result;
+                    case TDataRow dataRow:
+                        result.Add(TRow.FromRow(dataRow));
+                        break;
+                    case QueryResult:
+                        return result;
                 }
-
-                result.Add(TRow.FromRow(current.Left));
             }
 
             throw new InvalidOperationException(

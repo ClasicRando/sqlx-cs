@@ -164,12 +164,13 @@ public sealed partial class PgConnector : IPooledConnection
         {
             await WaitUntilReady(cancellationToken).ConfigureAwait(false);
             await SendQueryMessage("SELECT 1;", cancellationToken).ConfigureAwait(false);
-            var result = await WaitForOrError<ReadyForQueryMessage>(cancellationToken)
+            Either<ReadyForQueryMessage, ErrorResponseMessage> result = await WaitForOrError<ReadyForQueryMessage>(cancellationToken)
                 .ConfigureAwait(false);
-            if (result.IsRight)
+            switch (result)
             {
-                BreakConnection();
-                return false;
+                case ErrorResponseMessage:
+                    BreakConnection();
+                    return false;
             }
         }
         catch (SqlxException)
@@ -369,11 +370,11 @@ public sealed partial class PgConnector : IPooledConnection
                 case PgBackendMessageType.NotificationResponse:
                     var notification = ReceiveMessage<PgNotification>(size);
                     Status = ConnectionStatus.Idle;
-                    return Either.Left<PgNotification, ErrorResponseMessage>(notification);
+                    return new Either<PgNotification, ErrorResponseMessage>(notification);
                 case PgBackendMessageType.ErrorResponse:
                     var error = ReceiveMessage<ErrorResponseMessage>(size);
                     Status = ConnectionStatus.Idle;
-                    return Either.Right<PgNotification, ErrorResponseMessage>(error);
+                    return new Either<PgNotification, ErrorResponseMessage>(error);
                 default:
                     AdvanceReadBuffer(size);
                     _logger.LogIgnoreUnexpectedMessage(
@@ -395,9 +396,13 @@ public sealed partial class PgConnector : IPooledConnection
     internal async Task<T> WaitForOrThrowError<T>(CancellationToken cancellationToken)
         where T : IPgBackendMessage, IPgBackendMessageDecoder<T>
     {
-        var result = await WaitForOrError<T>(cancellationToken)
+        Either<T, ErrorResponseMessage> result = await WaitForOrError<T>(cancellationToken)
             .ConfigureAwait(false);
-        return result.IsLeft ? result.Left : throw new PgException(result.Right);
+        return result switch
+        {
+            T value => value,
+            ErrorResponseMessage message => throw new PgException(message),
+        };
     }
 
     /// <summary>
@@ -428,13 +433,13 @@ public sealed partial class PgConnector : IPooledConnection
             if (backendMessageType is PgBackendMessageType.ErrorResponse)
             {
                 var errorResponse = ReceiveMessage<ErrorResponseMessage>(size);
-                return Either.Right<T, ErrorResponseMessage>(errorResponse);
+                return new Either<T, ErrorResponseMessage>(errorResponse);
             }
 
             if (backendMessageType == T.MessageType)
             {
                 var result = ReceiveMessage<T>(size);
-                return Either.Left<T, ErrorResponseMessage>(result);
+                return new Either<T, ErrorResponseMessage>(result);
             }
 
             AdvanceReadBuffer(size);

@@ -16,8 +16,8 @@ public class ConnectionExtensionsTest
     {
         List<Either<IDataRow, QueryResult>> lst =
         [
-            Either.Right<IDataRow, QueryResult>(new QueryResult(20, string.Empty)),
-            Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+            new(new QueryResult(20, string.Empty)),
+            new(new QueryResult(10, string.Empty)),
         ];
         var bindMany = Substitute.For<IBindMany<IBindable>>();
         var query = Substitute.For<MockQuery>();

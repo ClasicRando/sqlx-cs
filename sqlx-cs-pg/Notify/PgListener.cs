@@ -5,11 +5,13 @@ using Microsoft.Extensions.Logging;
 using Sqlx.Core;
 using Sqlx.Core.Exceptions;
 using Sqlx.Core.Pool;
+using Sqlx.Core.Result;
 using Sqlx.Postgres.Exceptions;
 using Sqlx.Postgres.Logging;
 using Sqlx.Postgres.Message.Backend;
 using Sqlx.Postgres.Message.Backend.Information;
 using Sqlx.Postgres.Pool;
+using Sqlx.Postgres.Result;
 using Sqlx.Postgres.Type;
 using PgConnector = Sqlx.Postgres.Connector.PgConnector;
 
@@ -107,28 +109,21 @@ internal sealed class PgListener : IPgListener
                 nextMessage = await _pgConnector!.WaitForNotificationOrError(cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) when (ex is IOException or SqlxException)
             {
-                throw;
-            }
-            catch (Exception e)
-            {
-                if (e is not (IOException or SqlxException)) throw;
-
                 _logger.LogErrorWaitingForNotification();
                 await ConnectIfClosed(cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            if (nextMessage.IsLeft)
+            switch (nextMessage)
             {
-                return nextMessage.Left;
-            }
-
-            ErrorResponseMessage errorResponseMessage = nextMessage.Right;
-            if (errorResponseMessage.InformationResponse.Code.IsCriticalConnectionError)
-            {
-                throw new PgException(errorResponseMessage);
+                case PgNotification pgNotification:
+                    return pgNotification;
+                case ErrorResponseMessage { InformationResponse.Code.IsCriticalConnectionError: true } errorResponseMessage:
+                    throw new PgException(errorResponseMessage);
+                case ErrorResponseMessage:
+                    break;
             }
         }
     }
@@ -178,10 +173,12 @@ internal sealed class PgListener : IPgListener
             .ConfigureAwait(false);
         while (await stream.MoveNextAsync(cancellationToken).ConfigureAwait(false))
         {
-            var current = stream.Current;
-            if (current.IsLeft)
+            Either<IPgDataRow, QueryResult> current = stream.Current;
+            switch (current)
             {
-                yield return current.Left.GetPgNotNull<string, PgString>(0);
+                case IPgDataRow pgDataRow:
+                    yield return pgDataRow.GetPgNotNull<string, PgString>(0);
+                    break;
             }
         }
     }

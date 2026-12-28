@@ -29,28 +29,28 @@ public class QueryBatchTest
         yield return () =>
         (
             [
-                Either.Right<IDataRow, QueryResult>(new QueryResult(20, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+                new(new QueryResult(20, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(10, string.Empty)),
             ],
             30
         );
         yield return () =>
         (
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(10, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(10, string.Empty)),
             ],
             10
         );
         yield return () =>
         (
             [
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(5, string.Empty)),
-                Either.Left<IDataRow, QueryResult>(Substitute.For<IDataRow>()),
-                Either.Right<IDataRow, QueryResult>(new QueryResult(5, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(5, string.Empty)),
+                new(Substitute.For<IDataRow>()),
+                new(new QueryResult(5, string.Empty)),
             ],
             10
         );

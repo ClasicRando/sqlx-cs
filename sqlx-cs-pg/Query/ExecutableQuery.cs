@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Sqlx.Core;
 using Sqlx.Core.Query;
 using Sqlx.Core.Result;
 using Sqlx.Postgres.Result;
@@ -30,10 +31,12 @@ public static class ExecutableQuery
                 throw new InvalidOperationException("Scalar queries must return at least 1 row");
             }
 
-            var current = resultSet.Current;
-            return current.IsLeft
-                ? current.Left.GetPgNotNull<TValue, TType>(0)
-                : throw new InvalidOperationException("Scalar query cannot be non-query");
+            Either<IPgDataRow, QueryResult> current = resultSet.Current;
+            return current switch
+            {
+                IPgDataRow row => row.GetPgNotNull<TValue, TType>(0),
+                _ => throw new InvalidOperationException("Scalar query cannot be non-query")
+            };
         }
 
         /// <inheritdoc cref="Core.Query.ExecutableQuery.FetchAsync{TDataRow,TRow}"/>>

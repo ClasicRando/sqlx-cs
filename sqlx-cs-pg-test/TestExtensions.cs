@@ -1,3 +1,4 @@
+using Sqlx.Core;
 using Sqlx.Core.Result;
 using Sqlx.Postgres.Result;
 
@@ -13,15 +14,15 @@ public static class TestExtensions
             List<T> rowBuffer = [];
             while (await resultSet.MoveNextAsync())
             {
-                var item = resultSet.Current;
+                Either<IPgDataRow, QueryResult> item = resultSet.Current;
                 switch (item)
                 {
-                    case { IsRight: true }:
-                        result.Add((rowBuffer, item.Right));
+                    case QueryResult queryResult:
+                        result.Add((rowBuffer, queryResult));
                         rowBuffer = [];
                         break;
-                    case { IsLeft: true }:
-                        rowBuffer.Add(rowExtractor(item.Left));
+                    case IPgDataRow dataRow:
+                        rowBuffer.Add(rowExtractor(dataRow));
                         break;
                 }
             }

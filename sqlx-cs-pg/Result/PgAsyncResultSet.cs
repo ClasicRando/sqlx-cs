@@ -89,11 +89,11 @@ internal sealed class PgAsyncResultSet : AbstractPgDataRow, IAsyncResultSet<IPgD
                     break;
                 case PgBackendMessageType.DataRow:
                     RowData = _connector.ReceiveRowDataMessage(size);
-                    Current = Either.Left<IPgDataRow, QueryResult>(this);
+                    Current = new Either<IPgDataRow, QueryResult>(this);
                     return true;
                 case PgBackendMessageType.CommandComplete:
                     QueryResult queryResult = _connector.ReceiveQueryResult(size);
-                    Current = Either.Right<IPgDataRow, QueryResult>(queryResult);
+                    Current = new Either<IPgDataRow, QueryResult>(queryResult);
                     if (nextStatementOnCommandComplete)
                     {
                         StatementMetadata = null;
